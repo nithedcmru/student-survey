@@ -20,7 +20,7 @@ const LB={likert5:['มากที่สุด','มาก','ปานกลา
 const PV=location.hash==='#preview',T=new URLSearchParams(location.search).get('t')||'',OT=/(โปรด|กรุณา)ระบุ/;
 const ls={g(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},s(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},d(k){try{localStorage.removeItem(k)}catch(e){}}};
 const api=async b=>{const r=await fetch(API_URL,{method:'POST',body:JSON.stringify(b)});const o=await r.json();if(!o.ok){const e=new Error(o.error);e.code=o.code;throw e}return o.data};
-let D,pid,phase,busy=false,msg='',st={p:0,a:{},o:{},s:{},sec:0,rid:''};
+let D,pid,phase,rd=0,busy=false,msg='',st={p:0,a:{},o:{},s:{},sec:0,rid:''};
 const KD='sv_draft2_'+T,save=()=>{if(!PV)ls.s(KD,st)};
 let t0=0;const tick=()=>{if(t0&&!document.hidden)st.sec+=(Date.now()-t0)/1000;t0=Date.now()};document.addEventListener('visibilitychange',()=>{if(document.hidden){if(t0)st.sec+=(Date.now()-t0)/1000;t0=0;save()}else if(st.p>0)t0=Date.now()});
 const end=(h,p)=>{$('pb').style.width='100%';$('app').innerHTML=`<h1>${h}</h1><p>${p||''}</p>`};
@@ -38,10 +38,10 @@ else if(q.k==='q')h=`<p class="pt"><b>ข้อ ${qi+1} / ${QN()}</b> · ตอ�
 else h=`<h1>ตอบครบ ${QN()} ข้อแล้ว</h1><p>กดส่งคำตอบ หรือย้อนกลับไปแก้ไขได้</p>`;
 if(q.k!=='c'){const last=q.k==='e';h+=`<p class="org" role="status" style="min-height:28px;margin-top:10px">${esc(msg)}</p><div class="row" style="margin-top:4px"><button data-a="bk" ${busy?'disabled':''}>&lt;&lt; ย้อนกลับ</button><button class="p" data-a="nx" ${busy?'disabled':''}>${busy?'กำลังส่ง…':last?'ส่งคำตอบ':'ถัดไป >>'}</button></div>`}
 $('app').innerHTML=(PV?'<p class="m">ตัวอย่างสำหรับตรวจ คำตอบจะไม่ถูกบันทึก</p>':'')+h;if(f)$(f)?.focus({preventScroll:true})}
-const top0=()=>scrollTo(0,0);
+const RK=()=>'R'+(rd||'');const top0=()=>scrollTo(0,0);
 async function send(){tick();const g=x=>x;if(PV)return end('ตัวอย่างจบแล้ว','คำตอบไม่ถูกบันทึก');
 busy=true;msg='';draw();try{if(!st.rid)st.rid=newId();save();const A={};D.items.forEach(it=>{if(st.a[it.qid]!==undefined)A[it.qid]=st.a[it.qid]});
-await api({a:'submit',t:T,rid:st.rid,ans:A,oth:st.o,sec:st.sec});ls.s('sv_done_'+pid,phase);ls.s('sv_tok_'+T,1);ls.d(KD);end('ส่งคำตอบแล้ว ขอบคุณครับ','ปิดหน้านี้ได้เลย')}
+await api({a:'submit',t:T,rd,rid:st.rid,ans:A,oth:st.o,sec:st.sec});ls.s('sv_done_'+pid,phase==='R'?RK():'T');ls.s('sv_tok_'+T,rd+1);ls.d(KD);end('ส่งคำตอบแล้ว ขอบคุณครับ','ปิดหน้านี้ได้เลย')}
 catch(e){busy=false;if(e.code==='closed'){ls.d(KD);return end(esc(e.message))}msg=(e.code||e.message!=='Failed to fetch')&&e.message||'ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วกดส่งอีกครั้ง คำตอบยังอยู่ครบ';draw()}}
 const move=n=>{clearTimeout(auto);auto=0;st.p+=n;msg='';tick();save();draw();top0();$('qq')?.focus({preventScroll:true})};
 function next(){const q=S()[st.p];if(q.k==='e')return send();
@@ -59,10 +59,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='
 document.addEventListener('input',e=>{const t=e.target.dataset;if(t.o)st.o[t.o]=e.target.value;else if(t.t)st.a[t.t]=e.target.value;
 else if(t.n){const s=e.target.value.replace(/,/g,'').trim(),v=Number(s);if(s&&Number.isFinite(v))st.a[t.n]=v;else delete st.a[t.n]}save()});
 (async()=>{if(PV){D=ls.g('sv_preview');if(!D)return end('ไม่พบตัวอย่าง');return draw()}
-if(!T)return end('ลิงก์ไม่สมบูรณ์','ขอลิงก์ใหม่จากผู้วิจัย');if(ls.g('sv_tok_'+T))return end('ท่านตอบแบบสอบถามนี้แล้ว ขอบคุณครับ');
-try{const r=await api({a:'form',t:T});if(r.closed){ls.d(KD);return end('แบบสอบถามนี้ปิดรับแล้ว','ขอบคุณที่สนใจเข้าร่วม')}
-D=r.doc;pid=r.pid;phase=r.phase;document.title=D.title||'แบบสอบถาม';const dn=ls.g('sv_done_'+pid);
-if(dn==='R'||dn&&phase==='R')return end('ท่านเคยตอบแบบสอบถามของงานวิจัยนี้แล้ว ขอบคุณครับ',dn==='T'?'ผู้ที่ตอบช่วงทดลองแล้วไม่ต้องตอบซ้ำ':'');
-const o=ls.g(KD);if(o&&o.p<S().length){st=o;if(st.p>0)t0=Date.now()}draw()}
+if(!T)return end('ลิงก์ไม่สมบูรณ์','ขอลิงก์ใหม่จากผู้วิจัย');const ok=ls.g('sv_tok_'+T)||0,dup=()=>end('ท่านตอบแบบสอบถามนี้แล้ว ขอบคุณครับ');
+try{const r=await api({a:'form',t:T});if(r.closed){if(ok)return dup();ls.d(KD);return end('แบบสอบถามนี้ปิดรับแล้ว','ขอบคุณที่สนใจเข้าร่วม')}
+D=r.doc;pid=r.pid;phase=r.phase;rd=r.rd||0;if(ok>rd)return dup();document.title=D.title||'แบบสอบถาม';const dn=ls.g('sv_done_'+pid);
+if(phase==='R'?dn==='T'||dn===RK():/^R/.test(dn||''))return end('ท่านเคยตอบแบบสอบถามของงานวิจัยนี้แล้ว ขอบคุณครับ',dn==='T'?'ผู้ที่ตอบช่วงทดลองแล้วไม่ต้องตอบซ้ำ':'');
+const o=ls.g(KD);if(o&&(o.rd||0)!==rd)ls.d(KD);else if(o&&o.p<S().length){st=o;if(st.p>0)t0=Date.now()}st.rd=rd;draw()}
 catch(e){$('app').innerHTML='<h1>โหลดแบบสอบถามไม่สำเร็จ</h1><p>ตรวจอินเทอร์เน็ตแล้วลองใหม่</p><button onclick="location.reload()">ลองใหม่</button>'}})();
 }</script></body></html>
