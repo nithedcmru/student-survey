@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><title>แบบสอบถาม</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}body{margin:0;background:#fff;color:#16191c;font:17px/1.65 Sarabun,"TH Sarabun New",sans-serif}
+main{max-width:680px;margin:auto;padding:16px 16px 60px}h1{font-size:20px;line-height:1.5;margin:8px 0}h2{font-size:19px;margin:22px 0 6px}h3{font-size:17px;margin:22px 0 4px}p{margin:0 0 8px}
+.pre{white-space:pre-wrap}.m{color:#53646e;font-size:15px}.org{color:#b84a00;font-weight:600}
+button,input,textarea{font:inherit;color:inherit}button{min-height:46px;border:1px solid #cbd3d7;border-radius:8px;background:#fff;padding:8px 14px;cursor:pointer}button:disabled{opacity:.5}
+button[aria-pressed=true],.p{background:#0b62b5;border-color:#0b62b5;color:#fff;font-weight:600}:focus-visible{outline:3px solid #b84a00;outline-offset:2px}
+input,textarea{width:100%;border:1px solid #cbd3d7;border-radius:8px;padding:10px;font-size:16px}
+.bar{position:sticky;top:0;height:6px;background:#e2e8ea;z-index:2}.bar i{display:block;height:100%;background:#0b62b5}
+.q{padding:14px 0;border-bottom:1px solid #cbd3d7}.q.miss{border-left:4px solid #b84a00;padding-left:10px}.op{display:grid;gap:8px;margin-top:8px}.op button{text-align:left}
+.l5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}.l5 button{padding:6px 2px}.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+</style></head><body><div class="bar"><i id="pb" style="width:0"></i></div><main id="app"><p>กำลังโหลดแบบสอบถาม…</p></main>
+<script src="config.js"></script>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const LB={likert5:['มากที่สุด','มาก','ปานกลาง','น้อย','น้อยที่สุด'],agree5:['เห็นด้วยอย่างยิ่ง','เห็นด้วย','เฉยๆ','ไม่เห็นด้วย','ไม่เห็นด้วยอย่างยิ่ง']};
+const PV=location.hash==='#preview',T=new URLSearchParams(location.search).get('t')||'',OT=/(โปรด|กรุณา)ระบุ/;
+const ls={g(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},s(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},d(k){try{localStorage.removeItem(k)}catch(e){}}};
+const api=async b=>{const r=await fetch(API_URL,{method:'POST',body:JSON.stringify(b)});const o=await r.json();if(!o.ok){const e=new Error(o.error);e.code=o.code;throw e}return o.data};
+let D,pid,phase,busy=false,msg='',miss=[],st={p:0,a:{},o:{},s:{},sec:0,rid:''};
+const KD='sv_draft_'+T,save=()=>{if(!PV)ls.s(KD,st)};
+let t0=0;const tick=()=>{if(t0&&!document.hidden)st.sec+=(Date.now()-t0)/1000;t0=Date.now()};document.addEventListener('visibilitychange',()=>{if(document.hidden){if(t0)st.sec+=(Date.now()-t0)/1000;t0=0;save()}else if(st.p>0)t0=Date.now()});
+const end=(h,p)=>{$('pb').style.width='100%';$('app').innerHTML=`<h1>${h}</h1><p>${p||''}</p>`};
+const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('');
+function qh(it,n){let h=`<div class="q ${miss.includes(it.qid)?'miss':''}" id="w_${it.qid}"><p><b>${n}. ${esc(it.q)}</b>${it.type==='multi'?' <span class="m">(ตอบได้มากกว่า 1 ข้อ)</span>':it.type==='text'?' <span class="m">(ไม่ตอบก็ได้)</span>':''}</p>`;const v=st.a[it.qid];
+if(LB[it.type])h+=`<div class="l5" role="group" aria-label="ระดับคะแนน">${[5,4,3,2,1].map(k=>`<button id="${it.qid}_${k}" data-q="${it.qid}" data-v="${k}" aria-pressed="${v===k}" aria-label="${k} ${LB[it.type][5-k]}">${k}</button>`).join('')}</div>`;
+else if(it.type==='single'||it.type==='multi'){const on=i=>it.type==='multi'?(v||[]).includes(i):v===i;h+=`<div class="op">${it.opts.map((o,i)=>`<button id="${it.qid}_${i+1}" data-q="${it.qid}" data-v="${i+1}" ${it.type==='multi'?'data-m="1"':''} aria-pressed="${on(i+1)}">${esc(o)}</button>${OT.test(o)&&on(i+1)?`<input data-o="${it.qid}" id="${it.qid}_o" maxlength="300" placeholder="ระบุ" aria-label="ระบุ" value="${esc(st.o[it.qid]||'')}">`:''}`).join('')}</div>`}
+else if(it.type==='number')h+=`<input data-n="${it.qid}" id="${it.qid}_n" inputmode="decimal" aria-label="${esc(it.q)}" value="${v??''}">`;
+else h+=`<textarea data-t="${it.qid}" id="${it.qid}_t" rows="4" maxlength="2000" aria-label="${esc(it.q)}">${esc(v||'')}</textarea>`;
+return h+'</div>'}
+const S0=()=>D.screen.length?1:0,N=()=>D.parts.length+S0();
+function draw(){const f=document.activeElement?.id,p=st.p;$('pb').style.width=p/(N()+1)*100+'%';let h='';
+if(p===0)h=`<h1>${esc(D.title)}</h1><h2>รายละเอียดการเข้าร่วมวิจัย</h2><p class="pre">${esc(D.consent)}</p><p class="pre">ติดต่อ: ${esc(D.contact)}</p><div class="op"><button class="p" style="text-align:center" data-a="yes">ยินยอมและเริ่มทำ</button><button style="text-align:center" data-a="no">ไม่ยินยอม</button></div>`;
+else if(S0()&&p===1)h=`<h2>คำถามคัดกรอง</h2>${D.screen.map((s,i)=>`<div class="q ${miss.includes('s'+i)?'miss':''}"><p><b>${i+1}. ${esc(s.q)}</b></p><div class="op">${[['yes','ใช่'],['no','ไม่ใช่']].map(([k,l])=>`<button id="s${i}_${k}" data-s="${i}" data-v="${k}" aria-pressed="${st.s[i]===k}">${l}</button>`).join('')}</div></div>`).join('')}`;
+else{const k=p-1-S0(),s=D.parts[k],X=D.items.filter(x=>x.part===s.id);let g=null,ty=null;h=`<h2>ตอนที่ ${k+1} ${esc(s.n)}</h2>${s.d?`<p class="pre">${esc(s.d)}</p>`:''}`;
+X.forEach((it,i)=>{if(it.g&&it.g!==g)h+=`<h3>ด้าน${esc(it.g)}</h3>`;if(LB[it.type]&&it.type!==ty)h+=`<p class="m">${LB[it.type].map((l,j)=>`${5-j} = ${l}`).join(', ')}</p>`;g=it.g;ty=it.type;h+=qh(it,i+1)})}
+if(p>0)h+=`<p class="org" role="status" style="min-height:28px;margin-top:10px">${esc(msg)}</p><div class="row"><button data-a="bk" ${busy?'disabled':''}>&lt;&lt; ย้อนกลับ</button><button class="p" data-a="nx" ${busy?'disabled':''}>${busy?'กำลังส่ง…':p===N()?'ส่งคำตอบ':'ถัดไป >>'}</button></div>`;
+$('app').innerHTML=(PV?'<p class="m">ตัวอย่างสำหรับตรวจ คำตอบจะไม่ถูกบันทึก</p>':'')+h;if(f)$(f)?.focus({preventScroll:true})}
+const top0=()=>scrollTo(0,0);
+async function send(){tick();const g=x=>x;if(PV)return end('ตัวอย่างจบแล้ว','คำตอบไม่ถูกบันทึก');
+busy=true;msg='';draw();try{if(!st.rid)st.rid=newId();save();const A={};D.items.forEach(it=>{if(st.a[it.qid]!==undefined)A[it.qid]=st.a[it.qid]});
+await api({a:'submit',t:T,rid:st.rid,ans:A,oth:st.o,sec:st.sec});ls.s('sv_done_'+pid,phase);ls.s('sv_tok_'+T,1);ls.d(KD);end('ส่งคำตอบแล้ว ขอบคุณครับ','ปิดหน้านี้ได้เลย')}
+catch(e){busy=false;if(e.code==='closed'){ls.d(KD);return end(esc(e.message))}msg=(e.code||e.message!=='Failed to fetch')&&e.message||'ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วกดส่งอีกครั้ง คำตอบยังอยู่ครบ';draw()}}
+function next(){miss=[];msg='';if(S0()&&st.p===1){miss=D.screen.map((_,i)=>'s'+i).filter((_,i)=>!st.s[i]);if(!miss.length&&D.screen.some((s,i)=>st.s[i]!==s.pass)){if(!PV)api({a:'tick',t:T,kind:'fail'}).catch(()=>{});ls.d(KD);return end('ขอบคุณที่สนใจเข้าร่วม','ท่านไม่อยู่ในกลุ่มที่งานวิจัยนี้ศึกษา ระบบไม่ได้เก็บคำตอบของท่าน')}}
+else{const s=D.parts[st.p-1-S0()];miss=D.items.filter(x=>x.part===s.id&&x.type!=='text').filter(x=>{const v=st.a[x.qid];return v===undefined||Array.isArray(v)&&!v.length}).map(x=>x.qid)}
+if(miss.length){msg=`ยังไม่ได้ตอบ ${miss.length} ข้อ`;draw();($('w_'+miss[0])||document.querySelector('.miss'))?.scrollIntoView({block:'center'});return}
+if(st.p===N())return send();st.p++;tick();save();draw();top0()}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;const t=b.dataset;
+if(t.a==='yes'){st.p=1;t0=Date.now();save();draw();top0()}else if(t.a==='no'){if(!PV)api({a:'tick',t:T,kind:'no'}).catch(()=>{});end('ขอบคุณครับ ท่านเลือกไม่เข้าร่วม','ระบบไม่ได้เก็บคำตอบของท่าน')}
+else if(t.a==='bk'){st.p--;msg='';miss=[];save();draw();top0()}else if(t.a==='nx')next();
+else if(t.s){st.s[t.s]=t.v;miss=miss.filter(x=>x!=='s'+t.s);save();draw()}
+else if(t.q){const v=+t.v;if(t.m){const L=st.a[t.q]||[];st.a[t.q]=L.includes(v)?L.filter(x=>x!==v):[...L,v]}else st.a[t.q]=v;miss=miss.filter(x=>x!==t.q);save();draw()}});
+document.addEventListener('input',e=>{const t=e.target.dataset;if(t.o)st.o[t.o]=e.target.value;else if(t.t)st.a[t.t]=e.target.value;
+else if(t.n){const s=e.target.value.replace(/,/g,'').trim(),v=Number(s);if(s&&Number.isFinite(v))st.a[t.n]=v;else delete st.a[t.n]}save()});
+(async()=>{if(PV){D=ls.g('sv_preview');if(!D)return end('ไม่พบตัวอย่าง');return draw()}
+if(!T)return end('ลิงก์ไม่สมบูรณ์','ขอลิงก์ใหม่จากผู้วิจัย');if(ls.g('sv_tok_'+T))return end('ท่านตอบแบบสอบถามนี้แล้ว ขอบคุณครับ');
+try{const r=await api({a:'form',t:T});if(r.closed){ls.d(KD);return end('แบบสอบถามนี้ปิดรับแล้ว','ขอบคุณที่สนใจเข้าร่วม')}
+D=r.doc;pid=r.pid;phase=r.phase;document.title=D.title||'แบบสอบถาม';const dn=ls.g('sv_done_'+pid);
+if(dn==='R'||dn&&phase==='R')return end('ท่านเคยตอบแบบสอบถามของงานวิจัยนี้แล้ว ขอบคุณครับ',dn==='T'?'ผู้ที่ตอบช่วงทดลองแล้วไม่ต้องตอบซ้ำ':'');
+const o=ls.g(KD);if(o&&o.p<=N()){st=o;if(st.p>0)t0=Date.now()}draw()}
+catch(e){$('app').innerHTML='<h1>โหลดแบบสอบถามไม่สำเร็จ</h1><p>ตรวจอินเทอร์เน็ตแล้วลองใหม่</p><button onclick="location.reload()">ลองใหม่</button>'}})();
+}</script></body></html>
